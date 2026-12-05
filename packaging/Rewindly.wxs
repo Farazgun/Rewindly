@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+<Product Id="*" Name="Rewindly" Language="1033" Version="1.0.0" Manufacturer="Rewindly" UpgradeCode="B04F2FD0-B0F9-4E39-955A-49459BE4AEF0">
+<Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64"/>
+<MajorUpgrade DowngradeErrorMessage="A newer version of Rewindly is installed."/>
+<MediaTemplate EmbedCab="yes"/>
+<Icon Id="AppIcon" SourceFile="$(var.SourceDir)\LogoRewindly.ico"/>
+<Property Id="ARPPRODUCTICON" Value="AppIcon"/>
+<Directory Id="TARGETDIR" Name="SourceDir">
+<Directory Id="LocalAppDataFolder"><Directory Id="INSTALLFOLDER" Name="RewindlyApp">
+<Component Id="Application" Guid="*" Win64="yes"><File Id="AppExe" Source="$(var.SourceDir)\target\release\rewindly.exe" KeyPath="yes"/></Component>
+<Component Id="Licenses" Guid="E32DBF0E-9391-4D0A-A017-1779941788AD" Win64="yes"><File Id="Terms" Source="$(var.SourceDir)\packaging\License.txt" Name="Rewindly-Terms.txt" KeyPath="yes"/><File Id="FfmpegLicense" Source="$(var.SourceDir)\vendor\ffmpeg\LICENSE.txt" Name="FFmpeg-LICENSE.txt"/><File Id="FfmpegBuild" Source="$(var.SourceDir)\vendor\ffmpeg\README.txt" Name="FFmpeg-BUILD.txt"/></Component>
+</Directory></Directory>
+<Directory Id="ProgramMenuFolder"><Directory Id="AppMenu" Name="Rewindly"><Component Id="StartShortcut" Guid="*" Win64="yes"><Shortcut Id="StartLink" Name="Rewindly" Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon"/><RemoveFolder Id="RemoveAppMenu" On="uninstall"/><RegistryValue Root="HKCU" Key="Software\Rewindly" Name="StartShortcut" Value="1" Type="integer" KeyPath="yes"/></Component></Directory></Directory>
+<Directory Id="DesktopFolder"><Component Id="DesktopShortcut" Guid="*" Win64="yes"><Shortcut Id="DesktopLink" Name="Rewindly" Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon"/><RegistryValue Root="HKCU" Key="Software\Rewindly" Name="DesktopShortcut" Value="1" Type="integer" KeyPath="yes"/></Component></Directory>
+</Directory>
+<Feature Id="Core" Title="Rewindly" Level="1" Display="expand" Absent="disallow" ConfigurableDirectory="INSTALLFOLDER"><ComponentRef Id="Application"/><ComponentRef Id="Licenses"/></Feature>
+<Feature Id="StartMenu" Title="Start menu shortcut" Level="1"><ComponentRef Id="StartShortcut"/></Feature>
+<Feature Id="Desktop" Title="Desktop shortcut" Level="2"><ComponentRef Id="DesktopShortcut"/></Feature>
+<Property Id="INSTALLLEVEL" Value="1"/>
+<UIRef Id="WixUI_FeatureTree"/>
+<WixVariable Id="WixUILicenseRtf" Value="$(var.SourceDir)\packaging\License.rtf"/>
+</Product></Wix>

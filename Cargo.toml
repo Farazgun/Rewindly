@@ -1,0 +1,54 @@
+[package]
+name = "rewindly"
+version = "1.0.0"
+edition = "2024"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[dependencies]
+chrono = "0.4"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif"] }
+base64 = "0.22"
+flate2 = "1"
+fluent = "0.17"
+fluent-bundle = "0.16"
+i18n-embed = { version = "0.16", features = ["fluent-system"] }
+unic-langid = "0.9"
+rfd = { version = "0.14", default-features = false }
+hound = "3.5"
+log = "0.4"
+env_logger = { version = "0.11", default-features = false }
+windows-sys = { version = "0.61", features = ["Win32_Graphics_Gdi", "Win32_System_Registry", "Wdk_System_SystemServices", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_System_Console", "Win32_System_LibraryLoader", "Win32_Media_Audio", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse"] }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+tempfile = "3"
+windows = { version = "0.62.2", features = ["Data_Xml_Dom", "UI_Notifications", "Foundation", "Graphics_Capture", "Security_Authorization_AppCapabilityAccess", "Win32_Media_MediaFoundation", "Win32_Media_Audio", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_Performance", "Win32_Devices_FunctionDiscovery", "Win32_UI_Shell_PropertiesSystem"] }
+windows-capture = "2.0.1"
+ratatui = "0.29"
+crossterm = { version="0.28", features=["serde"] }
+tray-icon = "0.21"
+winit = "0.30"
+wasapi = "0.27"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "multipart", "rustls-tls"] }
+arboard = { version = "3.7.0", default-features = false }
+winreg = "0.56.0"
+steam-vdf-parser = "0.1.2"
+mini-nvcodec = "0.2"
+[build-dependencies]
+winres = "0.1"
+
+[target.'cfg(not(target_env = "msvc"))'.dependencies]
+jemallocator = "0.5"
+
+[patch.crates-io]
+windows-capture = { path = "vendor/windows-capture" }
+
+[dev-dependencies]
+windows = { version = "0.62.2", features = ["Media_Editing"] }
+
+

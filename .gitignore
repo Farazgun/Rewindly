@@ -1,0 +1,8 @@
+/target/
+*.wixpdb
+/Releases/Portable/rewindly.log
+*.mp4
+/config.json
+/rewindly.log
+
+/UserDataBackup/
