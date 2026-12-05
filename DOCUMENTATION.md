@@ -1,311 +1,342 @@
-# Rewindly — полное руководство
+# Rewindly — Complete Guide
 
-Документ описывает официальный выпуск Rewindly 1.0.0 для Windows на 5 декабря 2026 года. Версия 1.0.0 указана в Cargo.toml, заголовке клиента, свойствах EXE и установщике MSI.
+This guide describes Rewindly 1.0.0 for Windows as of December 5, 2026. The version is recorded in `Cargo.toml`, the client title, EXE properties and MSI installer.
 
-Rewindly записывает основной монитор Windows в MP4, захватывает системный звук и микрофон, сохраняет последние секунды игры и работает в фоне через системный трей. Интерфейс построен на ratatui и crossterm. Логотип в штатном окне консоли дополнительно рисуется средствами WinAPI.
+Both x86 (32-bit) and x64 (64-bit) builds are available as standalone Portable EXEs and MSI installers. The four release files are collected in `Releases/1.0.0/`. Direct NVENC is included in x64. The x86 build uses Media Foundation with CPU/GPU acceleration. x86 is another name for the 32-bit build; there is no 86-bit build.
 
-## 1. Запуск и установка
+Rewindly records the primary Windows monitor to MP4, captures system audio and microphone input, saves recent gameplay and runs in the system tray. The terminal interface uses `ratatui` and `crossterm`. In the native console window, the logo also uses a WinAPI bitmap renderer.
 
-| Вариант | Файл | Как работает |
+## Contents
+
+1. [Launch and installation](#1-launch-and-installation)
+2. [Data locations](#2-data-locations)
+3. [Client layout and controls](#3-client-layout-and-controls)
+4. [Tray, background operation and startup](#4-tray-background-operation-and-startup)
+5. [Recording](#5-recording)
+6. [Video and encoding](#6-video-and-encoding)
+7. [WGC and DXGI](#7-wgc-and-dxgi)
+8. [Instant replay and buffers](#8-instant-replay-and-buffers)
+9. [Audio and microphones](#9-audio-and-microphones)
+10. [Separate audio tracks](#10-separate-audio-tracks)
+11. [Hotkeys and quick actions](#11-hotkeys-and-quick-actions)
+12. [Game folders and Desktop](#12-game-folders-and-desktop)
+13. [Gallery](#13-gallery)
+14. [Storage management](#14-storage-management)
+15. [Profiles](#15-profiles)
+16. [Appearance and languages](#16-appearance-and-languages)
+17. [PNG, JPG and GIF logos](#17-png-jpg-and-gif-logos)
+18. [Notifications, timer and sound cues](#18-notifications-timer-and-sound-cues)
+19. [Cloud upload and Explorer integration](#19-cloud-upload-and-explorer-integration)
+20. [Hardware panel and diagnostics](#20-hardware-panel-and-diagnostics)
+21. [First-run defaults](#21-first-run-defaults)
+22. [Project structure](#22-project-structure)
+23. [Building and verification](#23-building-and-verification)
+24. [Generated files and cleanup](#24-generated-files-and-cleanup)
+
+## 1. Launch and installation
+
+| Architecture | Portable | Installer |
 | --- | --- | --- |
-| Portable | Releases/Portable/rewindly.exe | Запускается без установки. Для работы достаточно одного EXE |
-| Установщик | Releases/Setup/Rewindly.msi | Стандартный Windows Installer с выбором каталога и компонентов ярлыков |
+| x86 / 32-bit | `Rewindly-1.0.0-windows-x86-portable.exe` | `Rewindly-1.0.0-windows-x86.msi` |
+| x64 / 64-bit | `Rewindly-1.0.0-windows-x64-portable.exe` | `Rewindly-1.0.0-windows-x64.msi` |
 
-В установщике можно выбрать ярлык в меню «Пуск» и на рабочем столе. Удаление установленной версии выполняется через список приложений Windows. Пользовательская конфигурация хранится отдельно от каталога установки.
+Download the appropriate files from [GitHub Releases](https://github.com/Farazgun/Rewindly/releases). A Portable build needs only its EXE. No archive extraction or installation is required. The canonical x64 copies also reside in `Releases/Portable/rewindly.exe` and `Releases/Setup/Rewindly.msi` in the working project.
 
-FFmpeg встроен в EXE. Для раздельных аудиодорожек копировать ffmpeg.exe отдельно не требуется. При использовании этой функции инструмент распаковывается в приватную временную папку и удаляется после работы.
+The standard Windows installer offers an installation directory and optional Start menu and desktop shortcuts. Uninstall through the Windows application list. User configuration is stored separately from the installation directory.
 
-В дистрибутивах также лежат условия использования Rewindly, лицензия и сведения о сборке FFmpeg. Используемая сборка FFmpeg распространяется с GPLv3, текст находится в FFmpeg-LICENSE.txt. Эти файлы следует сохранять при передаче полного дистрибутива.
+FFmpeg is embedded in each EXE: the x86 build contains a 32-bit FFmpeg executable and x64 contains a 64-bit executable. Separate audio tracks do not require a separate `ffmpeg.exe` next to Rewindly. The tool is extracted into a private temporary directory when needed and removed afterward.
 
-Возможности захвата зависят от сборки Windows, драйвера, GPU и доступных кодеков. Поддержка старых Windows 10 для общего системного звука предусмотрена отдельно. Linux-дистрибутив отсутствует.
+Distribution materials include the Rewindly terms, FFmpeg license and build details. The bundled FFmpeg builds use GPLv3; see [the license](vendor/ffmpeg/LICENSE.txt), [x64 build details](vendor/ffmpeg/README.txt) and [x86 build details](vendor/ffmpeg/README-x86.txt). Keep third-party licensing materials when redistributing a complete distribution.
 
-## 2. Где хранятся данные
+Capture capabilities depend on the Windows build, drivers, GPU and codecs. Older Windows 10 builds have a separate system-audio fallback. There is no Linux distribution.
 
-| Данные | Расположение |
+## 2. Data locations
+
+| Data | Location |
 | --- | --- |
-| Все основные настройки, профили, цвета и логотипы | %APPDATA%\Rewindly\config.json |
-| Записи по умолчанию | %USERPROFILE%\Videos\Rewindly |
-| Индекс файлов для автоудаления | %LOCALAPPDATA%\Rewindly\library |
-| Журнал работы | rewindly.log рядом с запускаемым EXE |
-| Временные MP4 обычной записи и экспорта | %TEMP%\Rewindly\<PID> |
-| Дисковые сегменты повтора | %TEMP%\rewindly_buffer |
-| Временно распакованный FFmpeg | Папка с префиксом rewindly-tools- в TEMP |
+| Settings, profiles, colors and imported logos | `%APPDATA%\Rewindly\config.json` |
+| Default recordings folder | `%USERPROFILE%\Videos\Rewindly` |
+| File index used for automatic deletion | `%LOCALAPPDATA%\Rewindly\library` |
+| Application log | `rewindly.log` next to the running EXE |
+| Temporary recording and export MP4 files | `%TEMP%\Rewindly\<PID>` |
+| Disk replay segments | `%TEMP%\rewindly_buffer` |
+| Extracted FFmpeg | A directory with the `rewindly-tools-` prefix in TEMP |
 
-При отсутствии постоянного config.json программа пытается прочитать прежний %TEMP%\rewindly_config.json и сохранить текущие значения в AppData. Уже существующий постоянный файл имеет приоритет. Если обоих файлов нет, создаётся конфигурация по умолчанию.
+If the persistent configuration is missing, Rewindly attempts to import the old `%TEMP%\rewindly_config.json` into AppData. An existing persistent configuration takes precedence. If neither exists, the application creates default settings.
 
-Настройки записываются через временный файл в той же постоянной папке с последующей заменой config.json. Обычная очистка TEMP не удаляет постоянную конфигурацию. Загруженные изображения и кадры GIF входят в конфиг, поэтому исходная картинка для следующего запуска не нужна.
+Settings are written through a temporary file in the same persistent directory before replacing `config.json`. Ordinary TEMP cleanup does not remove this configuration. Imported images and GIF frames are included in the configuration, so their original files are not needed on the next launch.
 
-Пользовательские WAV остаются внешними файлами. Настройка хранит путь к выбранному звуку, поэтому сам WAV должен оставаться доступным.
+Custom WAV cues remain external files. The configuration stores their paths, so the selected WAV files must remain accessible.
 
-Если конфиг повреждён или недоступен, приложение сообщает об ошибке. Автоматическая замена повреждённых пользовательских данных стандартными значениями не выполняется.
+If configuration data is corrupt or inaccessible, the application reports an error. It does not silently replace damaged user settings with defaults.
 
-## 3. Главное окно и управление
+## 3. Client layout and controls
 
-Слева располагаются логотип, название программы и точки выбора цветовой темы. Справа находятся две панели. Верхняя содержит меню, настройки или галерею. Нижняя Hardware показывает ресурсы Rewindly.
+The logo, application name and theme dots occupy the left column. The right column has two panels: the upper panel contains menus, settings or the gallery; the lower **Hardware** panel shows Rewindly resource usage.
 
-На главном экране доступны «Запись», «Мгновенный повтор», «Настройки» и «Галерея». Кнопка записи меняется на остановку, когда запись уже идёт.
+The main screen provides recording, instant replay, settings and gallery actions. The recording action changes to stop when recording is active.
 
-| Управление | Действие |
+| Control | Action |
 | --- | --- |
-| Стрелки вверх и вниз | Перемещение по пунктам |
-| Enter | Открытие пункта, применение выбранного варианта или сохранение ввода |
-| Esc / «Назад» | Отмена ввода либо возврат на предыдущий уровень |
-| «Главная» | Отмена текущего несохранённого ввода и переход к главному экрану |
-| Левый щелчок мыши | Выбор пункта или кнопки |
-| Цифры меню | Быстрый выбор соответствующего пункта |
-| 9 в разделе | Возврат назад |
-| S вне поля ввода | Открытие настроек |
-| G на главном экране | Открытие галереи |
-| Q вне поля ввода | Закрытие окна с продолжением работы в трее |
-| Ctrl+C в интерфейсе | Закрытие окна с продолжением фоновой работы |
-| Del в галерее | Запрос подтверждения удаления выбранного видео |
+| Up / Down | Move between items |
+| Enter | Open an item, apply a choice or save input |
+| Esc / Back | Cancel input or return one level |
+| Home button | Discard unsaved input and return to the main screen |
+| Left mouse click | Select an item or activate a button |
+| Menu numbers | Select the corresponding item |
+| 9 within a section | Go back |
+| S outside an input field | Open settings |
+| G on the main screen | Open the gallery |
+| Q outside an input field | Close the client window and keep running in the tray |
+| Ctrl+C in the client | Close the window while background work continues |
+| Del in the gallery | Request confirmation before deleting the selected video |
 
-Готовые варианты открываются отдельным экраном выбора. Это относится к микрофону, переключателям, сервисам, FPS, разрешению, энкодеру и другим спискам. Произвольные числа, HEX-цвета, адрес API и имя профиля вводятся текстом. Путь к файлу или папке выбирается системным диалогом.
+Predefined choices open a separate selection screen. Microphones, toggles, services, FPS, resolution and encoders use this picker. Arbitrary numbers, HEX colors, API URLs and profile names use text fields. File and folder paths use native Windows dialogs.
 
-Активная строка помечена стрелкой. При редактировании выделяется строка ввода. Разделы запоминают последний выбранный пункт на время текущего запуска. Вкладки галереи и экраны выбора имеют собственные позиции.
+An arrow marks the active item. While editing, the input row is highlighted. Sections remember their last selected item during the current session. Gallery tabs and selection screens maintain their own positions.
 
-Вставка поддерживает события Paste, Bracketed Paste и чтение буфера обмена при Ctrl+V. Backspace удаляет введённый символ.
+Pasting supports `Paste` events, Bracketed Paste and direct clipboard access when Ctrl+V reaches the application. Backspace removes the entered character.
 
-Диалоги выбора файлов и папок получают окно Rewindly в качестве владельца и открываются поверх него. Отмена сохраняет прежнее значение.
+File and folder dialogs use the Rewindly window as their owner and open above it. Canceling leaves the previous setting unchanged.
 
-Штатная консоль использует Consolas 20 px и размер около 100×28 символов с учётом доступного экрана. Сворачивание разрешено. Разворачивание, ручное растягивание и изменение масштаба Ctrl+колесом ограничиваются. F11 и Alt+Enter учитывают назначенные пользователем хоткеи.
+The native console uses Consolas at approximately 20 px and a window of about 100×28 characters, adjusted for available screen space. Minimizing is allowed. Maximizing, manual resizing and Ctrl+wheel zoom are restricted. F11 and Alt+Enter handling respects user hotkey bindings.
 
-## 4. Трей, фон и автозапуск
+## 4. Tray, background operation and startup
 
-Закрытие окна оставляет приложение в системном трее. Двойной левый щелчок по значку открывает клиент.
+Closing the client leaves Rewindly in the system tray. Double-click the tray icon with the left mouse button to reopen it.
 
-Меню трея содержит открытие Rewindly, запуск/остановку записи и «Выход». Для полного завершения программы используется именно «Выход». Это останавливает фоновые задачи и освобождает временные файлы.
+The tray menu provides **Open Rewindly**, start/stop recording and **Exit**. Use **Exit** to stop the application completely, terminate background tasks and release temporary files.
 
-Основной экземпляр защищён от повторного запуска. Попытка открыть ещё один основной процесс выводит сообщение о том, что Rewindly уже запущен. Фоновые процессы загрузки через --upload выполняют отдельную задачу.
+The main application enforces a single instance. Starting another main process reports that Rewindly is already running. Background `--upload` processes perform a separate task.
 
-«Настройки → Автозапуск с Windows» включает запуск в трее при входе текущего пользователя. Путь хранится в HKCU Run. После перемещения Portable нужно запустить EXE из нового места, чтобы программа обновила путь автозапуска.
+The startup option in settings launches Rewindly in the tray when the current user signs in. It stores the path in the current user's `HKCU Run` registry key. After moving a Portable EXE, launch it from its new location to update the startup path.
 
-## 5. Обычная запись
+## 5. Recording
 
-Запись начинается кнопкой главного экрана, пунктом трея или глобальной горячей клавишей. Перед началом используется настраиваемый обратный отсчёт от 0 до 60 секунд. Значение 0 запускает запись сразу.
+Start recording from the main screen, tray menu or global hotkey. A configurable countdown runs for 0–60 seconds. A value of 0 starts immediately.
 
-Rewindly захватывает основной монитор. Высота выходного видео задаётся в настройках, ширина рассчитывается по пропорциям экрана и округляется до чётного значения. При включённом звуке добавляется общая аудиодорожка, при включённом микрофоне его сигнал участвует в записи.
+Rewindly captures the primary monitor. Settings determine output height; width follows the display aspect ratio and is rounded to an even value. Enabled system audio and microphone signals participate in the recording.
 
-Остановка завершает энкодер и публикует готовый MP4 в папке сохранения. Имя обычной записи начинается с Desktop и содержит дату и время, даже если файл находится в папке игры.
+Stopping finalizes the encoder and publishes the MP4 in the save directory. A normal recording filename starts with `Desktop` and includes its date and time, even when stored inside a game's folder.
 
-Работа захвата и сохранения вынесена в рабочие потоки. Завершение длинной записи, объединение аудиодорожек и перенос большого файла могут занимать время. Готовность подтверждается уведомлением о сохранении.
+Capture and saving run in worker threads. Finalizing long recordings, adding audio tracks and moving large files can take time. A save notification confirms completion.
 
-## 6. Видео и кодирование
+## 6. Video and encoding
 
-«Настройки → Видео» содержит метод захвата, подраздел «Кодирование», подраздел «Буфер» и обратный отсчёт.
+Video settings include capture method, encoding, buffer settings and countdown.
 
-| Параметр кодирования | Варианты и смысл |
+| Encoding setting | Options |
 | --- | --- |
-| Ускорение | GPU или CPU |
-| Энкодер | Media Foundation или NVENC (прямой) |
-| Разрешение | 360, 480, 720, 1080, 1440, 2160 по высоте или Custom |
-| FPS | 30, 60, 75, 120, 144, 165, 180, 240, 360 или Custom |
-| Битрейт | Целое число Мбит/с |
-| Кодек | H.264, H.265/HEVC или AV1 |
+| Acceleration | GPU or CPU |
+| Encoder | Media Foundation; direct NVENC on x64 |
+| Resolution | Height of 360, 480, 720, 1080, 1440 or 2160 pixels, or Custom |
+| FPS | 30, 60, 75, 120, 144, 165, 180, 240, 360 or Custom |
+| Bitrate | Integer megabits per second |
+| Codec | H.264, H.265/HEVC or AV1 |
 
-Высота Custom должна быть чётной и находиться в диапазоне 2–16384. FPS Custom принимается в диапазоне 1–1000. Возможность реально выдержать выбранные значения зависит от компьютера.
+Custom height must be even and within 2–16384. Custom FPS accepts 1–1000. Whether the selected values can be sustained depends on the computer.
 
-Media Foundation использует системную подсистему кодирования Windows. При GPU запрашивается аппаратное ускорение, при CPU выбирается программный режим. Media Foundation может использовать GPU и не является обязательным синонимом CPU.
+Media Foundation uses the Windows encoding subsystem. GPU mode requests hardware acceleration; CPU mode selects software encoding. Media Foundation can use the GPU and does not necessarily mean CPU encoding.
 
-Прямой NVENC реализован через mini-nvcodec и NVIDIA Encode API с D3D11-текстурами. Это действующий энкодер. Для его использования нужны совместимые NVIDIA GPU, драйвер и кодек. Путь захвата использует GPU-снимки, а отдельные операции, например композиция курсора DXGI, могут включать CPU-копирование.
+Direct NVENC uses `mini-nvcodec`, the NVIDIA Encode API and D3D11 textures. It is an implemented encoder, not a placeholder. It requires a compatible NVIDIA GPU, driver and codec, and is included only in x64. Capture uses GPU snapshots; individual operations such as DXGI cursor composition may still involve CPU copies.
 
-При отсутствии сохранённого direct_nvenc программа проверяет доступность NVENC и сохраняет результат. Уже сохранённый выбор пользователя сохраняет приоритет. При ошибке начальной инициализации прямого NVENC предусмотрен переход на Media Foundation с записью причины в журнал.
+When `direct_nvenc` has no saved value, the application probes availability and saves the result. An existing user choice takes precedence. If initial direct-NVENC initialization fails, Rewindly can fall back to Media Foundation and logs the reason.
 
-## 7. WGC и DXGI
+## 7. WGC and DXGI
 
-| Метод | Поведение |
+| Method | Behavior |
 | --- | --- |
-| WGC | Windows Graphics Capture. Стандартный метод |
-| DXGI | Desktop Duplication для основного монитора. Системная рамка WGC не создаётся |
+| WGC | Windows Graphics Capture; the default method |
+| DXGI | Desktop Duplication of the primary monitor; does not create the WGC capture border |
 
-Для WGC программа запрашивает доступ к захвату без рамки и отключает её там, где это поддерживает система. На Windows 10 соответствующий API может отсутствовать, поэтому для устранения жёлтой рамки доступен DXGI.
+For WGC, Rewindly requests borderless capture access and disables the border where Windows supports it. The required API may be unavailable on Windows 10; DXGI is an alternative when the yellow border must be avoided.
 
-DXGI вручную добавляет курсор, включая цветные и монохромные формы. Композиция курсора может увеличить нагрузку из-за копирования кадра через CPU. При потере доступа к дублированию предусмотрено восстановление сессии. Для одновременной записи и повтора используется общий DXGI-источник монитора.
+DXGI manually composites the cursor, including color and monochrome shapes. This can add CPU overhead because cursor composition may copy the frame through CPU memory. The capture session is recreated after duplication access is lost. Concurrent recording and replay share the monitor's DXGI source.
 
-Поведение при блокировке экрана, смене режима монитора, эксклюзивном полном экране и на разных GPU зависит от драйвера и Windows.
+Screen locking, display-mode changes, exclusive fullscreen and multi-GPU behavior depend on Windows and the driver.
 
-## 8. Мгновенный повтор и буфер
+## 8. Instant replay and buffers
 
-Когда повтор включён, программа постоянно удерживает недавний интервал. Нажатие горячей клавиши сохраняет последние секунды в Replay … .mp4.
+When replay is enabled, Rewindly continuously retains a recent interval. The replay hotkey exports the last seconds to a file named `Replay ... .mp4`.
 
-В «Видео → Буфер» задаются метод буфера, место хранения, включение повтора и длительность от 1 до 60 секунд. Пока полный интервал ещё не накоплен, доступная запись может быть короче.
+Video buffer settings control method, storage, replay enablement and duration from 1 to 60 seconds. Before the full interval accumulates, the available clip may be shorter.
 
-| Метод | Как хранятся данные | Основные затраты |
+| Buffer method | Data retained | Main costs |
 | --- | --- | --- |
-| GPU | Видео кодируется в сегменты с аппаратным режимом | GPU, VRAM, память энкодера |
-| CPU | Видео кодируется в сегменты с программным режимом | CPU и память энкодера |
-| RAM | Хранятся исходные кадры для последующего экспорта | Значительное потребление ОЗУ |
+| GPU | Encoded video segments using hardware mode | GPU, VRAM and encoder memory |
+| CPU | Encoded video segments using software mode | CPU and encoder memory |
+| RAM | Raw frames for later export | Substantial system memory |
 
-Место RAM или Disk относится к сжатым сегментам методов GPU/CPU. RAM оставляет их в памяти, Disk записывает временные MP4 примерно по пять секунд в %TEMP%\rewindly_buffer.
+RAM or Disk storage applies to the compressed segments produced by GPU/CPU methods. RAM retains these segments in memory. Disk writes temporary MP4 segments of approximately five seconds to `%TEMP%\rewindly_buffer`.
 
-Метод RAM с исходными кадрами продолжает использовать оперативную память независимо от выбранного места сжатых сегментов. При нехватке доступной памяти он возвращает понятную ошибку.
+The raw-frame RAM method continues using system memory regardless of the compressed-segment storage setting. It returns an error when insufficient memory is available.
 
-При сохранении выполняются сборка и обрезка интервала, синхронизация аудио и экспорт. Конкретный путь может включать перекодирование. Сохранение не является простой конкатенацией байтов MP4.
+Saving assembles and trims the interval, aligns audio and exports the result. Depending on the path, export can include re-encoding. It is not a simple byte concatenation of MP4 files.
 
-Одновременно выполняется один экспорт повтора. При повторном запросе во время экспорта программа сообщает, что предыдущий повтор ещё сохраняется.
+Only one replay export runs at a time. Another request during export reports that the previous replay is still being saved.
 
-В коде остаются очереди VecDeque, синхронизация и повторение предыдущего изображения для поддержания временной шкалы при пропуске кадров. Повтор не следует описывать как гарантированно свободный от дублей или как полностью безблокировочное кольцо.
+The implementation still contains `VecDeque` queues, synchronization and reuse of the previous image to maintain timing when frames are missing. Replay is not guaranteed to contain no duplicate frames and is not a fully lock-free ring.
 
-Потребление памяти Disk не имеет жёсткого предела 80 МБ. Помимо сегментов существуют аудиобуфер, текстуры захвата, энкодер, клиент и служебные структуры. При нормальном завершении временные файлы удаляются, после аварии часть файлов может остаться в TEMP.
+Disk mode has no hard 80 MB memory limit. Audio buffers, capture textures, encoders, the client and other structures also consume memory. Normal shutdown removes temporary files; a crash can leave some files in TEMP.
 
-## 9. Звук и микрофон
+## 9. Audio and microphones
 
-«Настройки → Звук» позволяет включать системный звук, выбирать микрофон, менять общие уровни и уровни отдельных приложений, выбирать звуковые сигналы и включать раздельные дорожки.
+Audio settings control system audio, microphone selection, overall and per-application levels, sound cues and separate tracks.
 
-Микрофон выбирается по названию. Первым пунктом идёт «Выключить». Сохраняется Windows ID устройства, поэтому изменение порядка устройств не меняет выбранный микрофон автоматически.
+Microphones are selected by name, with **Disable** as the first choice. Rewindly saves the Windows device ID, so a change in device order does not automatically select a different microphone.
 
-Общие уровни системы и микрофона принимают значения 0.0–2.0 с шагом 0.1. Уровни приложений задаются в процентах 0–100. Настройки относятся к записываемому сигналу.
+System and microphone gains accept 0.0–2.0 in steps of 0.1. Application levels use percentages from 0 to 100. These settings affect the recorded signal.
 
-На Windows build 20348 и новее доступен Process Loopback для звука процессов. Он используется для изоляции приложений и исключения сигналов Rewindly из системного звука.
+On Windows build 20348 or newer, Process Loopback captures process audio. It isolates applications and excludes Rewindly's own cues from system audio.
 
-На более старых Windows 10 используется общий WASAPI loopback. Запись системного звука продолжает работать, но индивидуальные уровни приложений и исключение собственного звука ограничены. Микрофон физически может записать сигнал из динамиков.
+Older Windows 10 builds use shared WASAPI endpoint loopback. System audio recording continues to work, but individual application levels and exclusion of Rewindly audio are limited. A microphone can still physically pick up sound from speakers.
 
-## 10. Раздельные аудиодорожки
+## 10. Separate audio tracks
 
-Переключатель находится в «Звук → Раздельные дорожки приложений». Функция относится к обычной записи. Для мгновенного повтора используется общая аудиодорожка.
+Enable the separate-application-tracks option in Audio settings. It applies to normal recordings. Instant replay uses a combined audio track.
 
-Раздельный захват требует Windows build 20348 или новее. На старых сборках пункт помечается как недоступный. Если функция была включена в перенесённом конфиге, запись использует общий звук с сообщением в журнале.
+Separate capture requires Windows build 20348 or newer. Older builds mark the option unavailable. If an imported configuration enables it, recording falls back to mixed audio and logs the limitation.
 
-Программа проверяет активные приложения примерно раз в секунду и захватывает их звук по процессам. Потоки одного EXE объединяются в дорожку. Дорожки без ненулевых сэмплов исключаются. Если включён микрофон, для него создаётся отдельный поток.
+Rewindly checks active applications approximately once per second and captures their process audio. Streams from the same EXE are grouped into one track. Tracks without nonzero samples are omitted. An enabled microphone receives a separate stream.
 
-При завершении FFmpeg добавляет AAC-дорожки к видео. Видеопоток копируется без повторного кодирования на этапе добавления аудио. При ошибке дополнительных дорожек сохраняется исходная запись с общим звуком.
+During finalization, FFmpeg adds AAC tracks to the video. The video stream is copied without re-encoding during this audio-muxing step. If additional tracks fail, the original recording with mixed audio is retained.
 
-В DaVinci Resolve и других редакторах файл содержит отдельные аудиопотоки. Размещение потоков на таймлайне зависит от настроек импорта конкретного редактора.
+DaVinci Resolve and other editors can read the resulting separate audio streams. Their placement on the timeline depends on the editor's import settings.
 
-## 11. Горячие клавиши и быстрые действия
+## 11. Hotkeys and quick actions
 
-| Действие | Значение по умолчанию |
+| Action | Default |
 | --- | --- |
-| Начать/остановить запись | Ctrl+Shift+F9 |
-| Сохранить повтор | F10 |
-| Скопировать путь к последнему сохранённому файлу | Ctrl+Shift+C |
+| Start/stop recording | Ctrl+Shift+F9 |
+| Save instant replay | F10 |
+| Copy the last saved file's path | Ctrl+Shift+C |
 
-В «Настройки → Горячие клавиши» выберите действие и удерживайте нужную клавишу или сочетание три секунды. После назначения отпустите клавиши. Следующее нажатие запускает действие.
+In Hotkeys settings, select an action and hold the desired key or combination for three seconds. Release the keys after assignment. The next press triggers the action.
 
-Поддерживаются одиночные клавиши, сочетания с Ctrl/Alt/Shift, F1–F24 и Windows virtual-key коды. Numpad отделён от верхнего ряда. В частности, можно использовать NumPadSubtract, Add, Multiply, Divide и Decimal. Неизвестный код отображается как VK_XX.
+Single keys, Ctrl/Alt/Shift combinations, F1–F24 and Windows virtual-key codes are supported. Numpad keys are distinct from the top number row. Supported operators include `NumPadSubtract`, `Add`, `Multiply`, `Divide` and `Decimal`. Unknown codes appear as `VK_XX`.
 
-Регистрацию конкретного сочетания разрешает Windows. Занятое или системно зарезервированное сочетание может быть отклонено. Fn, не создающая отдельного события Windows, недоступна для назначения.
+Windows decides whether a particular combination can be registered. Occupied or system-reserved combinations can be rejected. Fn keys that do not generate a separate Windows event cannot be assigned.
 
-Клавиша O не открывает проводник после сохранения. Путь можно скопировать быстрым действием либо открыть файл из галереи.
+O does not open Explorer after saving. Use the copy-path action or open the file from the gallery.
 
-## 12. Папки игр и Desktop
+## 12. Game folders and Desktop
 
-Папка сохранения выбирается в «Настройки → Хранилище». По умолчанию используется Videos\Rewindly текущего пользователя.
+Choose the save directory in Storage settings. The default is the current user's `Videos\Rewindly` directory.
 
-При запросе записи или повтора определяется активное окно. Распознанная игра получает отдельную папку, например THE FINALS или Counter-Strike 2. Для приложений, проводника, рабочего стола и нераспознанных окон используется Desktop.
+When recording or replay is requested, Rewindly checks the foreground window. Recognized games receive a dedicated folder such as `THE FINALS` or `Counter-Strike 2`. Applications, Explorer, the desktop and unrecognized windows use `Desktop`.
 
-Каталог игр строится локально по Steam, Epic Games и GOG и обновляется в фоне примерно раз в минуту. Steam-приложения и утилиты отсеиваются по типу продукта. Предусмотрены резервные соответствия известных EXE, включая процессы THE FINALS.
+The game catalog is built locally from Steam, Epic Games and GOG, and refreshed in the background approximately once per minute. Steam software and utilities are filtered by product type. Fallback mappings cover selected known executables, including THE FINALS processes.
 
-Универсального полного списка всех игр Windows в программе нет. Самостоятельно установленная или нераспознанная игра может попасть в Desktop. При запуске записи из самого клиента активным окном обычно является Rewindly, поэтому используется Desktop.
+There is no universal list of all Windows games. A manually installed or unrecognized game can be saved under `Desktop`. When recording starts from the client itself, Rewindly is normally the foreground window, so the destination is `Desktop`.
 
-Папка выбирается в момент запроса. Переключение между окнами во время одной записи не перемещает её между папками. Старые видео автоматически не пересортировываются.
+The folder is chosen when the action is requested. Switching windows during a recording does not move it between folders. Existing videos are not automatically reorganized.
 
-## 13. Галерея
+## 13. Gallery
 
-Доступны вкладки «Видео» и «Мгновенный повтор». Галерея показывает папки внутри выбранного корня, позволяет заходить в них и возвращаться через родительский пункт.
+The gallery has Video and Instant Replay tabs. It lists folders inside the selected save root and supports opening folders and returning through the parent entry.
 
-В списке отображаются имя, размер, время и действие открытия. MP4 сортируются по времени изменения, новые идут первыми. Разделение видео/повторов использует префикс Replay в имени файла.
+Rows show filename, size, time and an open action. MP4 files are sorted by modification time, newest first. The `Replay` filename prefix determines the replay tab.
 
-Счётчик «Всего файлов» учитывает MP4 непосредственно в открытой папке до разделения по вкладкам. Содержимое вложенных папок не прибавляется к этому счётчику автоматически.
+The total-files counter counts MP4 files directly in the current folder before tab filtering. It does not automatically include nested folders.
 
-Enter или «Открыть» передаёт файл оболочке Windows. Для выбранной папки выполняется переход внутрь.
+Enter or Open sends a file to the Windows shell. Selecting a folder navigates into it.
 
-Del открывает подтверждение. Y удаляет файл через файловую систему, N или Esc отменяет. Удаление выполняется непосредственно, без помещения в корзину Windows.
+Del opens a confirmation. Y deletes the file through the filesystem; N or Esc cancels. Deletion is permanent and does not use the Windows Recycle Bin.
 
-Вкладка скриншотов отсутствует. Создание скриншотов в текущем клиенте не реализовано.
+There is no screenshot tab or screenshot capture feature in the current client.
 
-## 14. Управление хранилищем
+## 14. Storage management
 
-В «Настройки → Хранилище» задаются каталог сохранения, срок хранения и максимальный объём. Нулевое значение в полях срока или объёма выключает соответствующий лимит.
+Storage settings provide the save directory, retention age and maximum size. A value of zero disables the corresponding retention or size limit.
 
-Очистка выполняется при учёте успешно сохранённой записи или повтора. Сначала удаляются файлы старше выбранного срока, затем самые старые до достижения ограничения по объёму.
+Cleanup runs when a successfully saved recording or replay is registered. It first removes expired files, then the oldest remaining eligible files until the size limit is met.
 
-Программа ведёт индекс собственных записей с размером и временем изменения. Импортированные и изменённые извне файлы не рассматриваются как обычные кандидаты автоудаления. Избранные, отмеченные в конфиге, защищены.
+Rewindly indexes its own recordings with their size and modification time. Imported or externally modified files are not treated as ordinary automatic-deletion candidates. Files marked as favorites in configuration are protected.
 
-Отдельной кнопки добавления в избранное в текущем меню нет. Наличие поля favorite в конфиге и защита таких отметок не означают, что в галерее реализован полноценный интерфейс избранного.
+There is no gallery action for marking favorites in the current menu. The `favorite` configuration field and its protection do not imply a complete favorites interface.
 
-Лимит учитывает известные приложению файлы, а не все данные на диске. При наличии защищённых файлов объём может оставаться выше установленного значения. Свободное место выводится в нижней части клиента.
+The size limit covers indexed files, not all data on the disk. Protected files can keep usage above the limit. Available disk space appears at the bottom of the client.
 
-## 15. Профили
+## 15. Profiles
 
-| Профиль | Применяемые параметры |
+| Preset | Applied settings |
 | --- | --- |
-| Игры | 144 FPS, 1080p, GPU, прямой NVENC, метод буфера GPU |
-| Учёба | 30 FPS, 720p, CPU, Media Foundation, метод буфера CPU |
-| Свой | Текущая комбинация пользовательских параметров |
+| Games | 144 FPS, 1080p, GPU acceleration, direct NVENC on x64, GPU buffer method |
+| Study | 30 FPS, 720p, CPU acceleration, Media Foundation, CPU buffer method |
+| Custom | The current combination of user settings |
 
-«Создать новый профиль» запрашивает уникальное имя длиной 1–64 символа и сохраняет снимок текущей конфигурации. В снимок входят видео, звук, буфер, папка, клавиши, облако, оформление и логотип.
+Create New Profile asks for a unique name of 1–64 characters and saves a configuration snapshot. It includes video, audio, buffer, folder, keys, cloud, appearance and logo settings.
 
-«Выбрать сохранённый профиль» открывает список имён и применяет выбранный снимок. Библиотека отметок файлов и сам список сохранённых профилей остаются общими.
+Select Saved Profile opens a list of names and restores the chosen snapshot. The file-mark library and saved-profile list remain shared.
 
-Изменение настроек после загрузки профиля не перезаписывает сохранённый снимок. Для сохранения новой комбинации нужно создать профиль с другим именем. Показатель «Игры/Учёба/Свой» определяется по текущим параметрам, а не является полноценным именем активного сохранённого профиля.
+Changing settings after loading a profile does not overwrite its saved snapshot. Create another named profile to preserve a new combination. The Games/Study/Custom indicator is inferred from current parameters rather than tracking the active saved profile's name.
 
-Настройки захвата применяются при следующей записи. Изменения, влияющие на текущий буфер, могут перезапустить повтор.
+Capture changes apply to the next recording. Settings affecting the active replay buffer may restart replay.
 
-## 16. Оформление и языки
+## 16. Appearance and languages
 
-Поддерживаются English и Русский. По умолчанию используется английский. Язык меняется в «Внешний вид → Язык / Language» и сохраняется в config.json.
+English and Russian are supported. English is the default. Change the language under Appearance and save it in `config.json`.
 
-Внешний вид клиента и уведомлений настраивается независимо. Для каждого доступны сплошной фон или градиент, два цвета, угол и цвет текста.
+Client and notification appearance are independent. Each supports a solid background or gradient, two background colors, angle and text color.
 
-Предустановки Midnight, Forest, Ocean, Ember, Graphite и Dawn одновременно применяют согласованные цвета и включают градиент выбранного раздела. После применения можно изменить отдельные значения.
+Midnight, Forest, Ocean, Ember, Graphite and Dawn presets apply coordinated colors and enable the gradient for the selected section. Individual values can be edited afterward.
 
-HEX можно вводить с # или без неё, например FF00FF. Программа сохраняет нормализованный #RRGGBB. Угол 0° направляет градиент сверху вниз, 90° — слева направо.
+HEX input accepts a leading `#` or bare values such as `FF00FF`. Values are normalized to `#RRGGBB`. At 0°, gradients run top to bottom; at 90°, left to right.
 
-Точки под логотипом быстро меняют тему клиента. Изменение темы не требует остановки записи.
+The dots below the logo quickly change the client theme. Theme changes do not require stopping a recording.
 
-## 17. PNG, JPG и GIF-логотипы
+## 17. PNG, JPG and GIF logos
 
-«Внешний вид → Загрузить логотип» открывает системный диалог с PNG, JPG, JPEG и GIF. При отмене или ошибке прежний логотип сохраняется.
+Load Logo in Appearance opens a native dialog for PNG, JPG, JPEG and GIF files. Canceling or an import error preserves the current logo.
 
-| Формат | Ограничения | Отображение |
+| Format | Limits | Rendering |
 | --- | --- | --- |
-| PNG/JPG | До 20 МиБ, ограничения декодера 8192×8192 и 64 МиБ | Нормализация в пределах 32×32 с сохранением пропорций |
-| GIF | До 20 МиБ, до 1024×1024 исходных пикселей и 300 кадров | Кэш кадров в пределах 320×320 и прямой растровый вывод в штатном окне Windows |
+| PNG/JPG | Up to 20 MiB; decoder limits of 8192×8192 and 64 MiB | Normalized within 32×32 while preserving aspect ratio |
+| GIF | Up to 20 MiB, 1024×1024 source pixels and 300 frames | Cached within 320×320 and rendered as a bitmap in the native Windows console |
 
-GIF проигрывается по кадрам и повторяется по кругу. Задержка кадра ограничена диапазоном 33–60000 мс. Слишком быстрая анимация ограничивается примерно 30 кадрами в секунду.
+GIF frames play in a loop. Frame delays are clamped to 33–60000 ms, limiting very fast animation to approximately 30 FPS.
 
-Кадры GIF сохраняются с прозрачностью в сжатом виде внутри config.json. При смене кадра обновляется область логотипа. Передача всей анимации через канал управления каждый кадр не выполняется.
+GIF frames and transparency are stored in compressed form inside `config.json`. Animation updates the logo area without sending the entire animation over the control channel for every frame.
 
-В штатной консоли используется 32-битный DIB. Прозрачные участки показывают текущий фон Rewindly, включая градиент. Края не рисуются шрифтом, поэтому ClearType не добавляет цветные полоски. Пропорции исходного изображения сохраняются.
+The native console uses a 32-bit DIB. Transparent areas reveal Rewindly's current background, including gradients. Edges are not drawn as font glyphs, so ClearType does not introduce colored seams. The source aspect ratio is preserved.
 
-Режимы логотипа — цветной, монохромный и стандартный. Стандартный возвращает встроенные белые стрелки на фоне темы и сохраняет пользовательский логотип в конфиге для последующего включения.
+Logo modes are Color, Monochrome and Standard. Standard restores the embedded white rewind arrows against the current theme and keeps the imported logo in configuration for later reuse.
 
-Во внешнем терминальном хосте или при недоступности bitmap-контрола работает символьный вариант с меньшей детализацией. Ранее сохранённая GIF 32×32 остаётся совместимой. Для восстановления деталей нужно загрузить исходный GIF заново.
+An external terminal host or unavailable bitmap control falls back to lower-detail character rendering. Previously cached 32×32 GIFs remain compatible. Reimport the original GIF to recover detail.
 
-## 18. Уведомления, таймер и сигналы
+## 18. Notifications, timer and sound cues
 
-В разделе «Уведомления» отдельно включаются сообщения записи, повтора, загрузки и таймер записи.
+Notifications settings separately control recording, replay and upload messages, and the recording timer.
 
-События отображаются собственным верхним оверлеем. Для таймера и баннеров используется окно поверх обычных окон без захвата фокуса. Исключение из записи запрашивается через WDA_EXCLUDEFROMCAPTURE.
+Events use a custom top overlay. Timer and banner windows stay above ordinary windows without taking focus. Capture exclusion is requested through `WDA_EXCLUDEFROMCAPTURE`.
 
-Длинный текст переносится, высота сообщения подстраивается под содержимое. Анимация изменяет положение и прозрачность, исчезновение занимает около 0.25 секунды. Видимость поверх эксклюзивного полноэкранного приложения зависит от режима игры и Windows.
+Long text wraps and message height adapts to its contents. Animation interpolates position and opacity; fading out takes about 0.25 seconds. Visibility over exclusive fullscreen applications depends on the game mode and Windows.
 
-Сообщения записи также могут попадать в Центр уведомлений Windows. Его системное поведение зависит от пользовательских настроек.
+Recording messages can also reach the Windows notification center. Its behavior depends on system and user settings.
 
-В разделе «Звук» выбираются отдельные WAV начала, остановки и сохранения повтора. Максимальная длительность — 10 секунд включительно. Если свой файл не выбран, используется системный сигнал.
+Audio settings allow separate WAV cues for start, stop and replay saving. Each cue can be up to 10 seconds long. A system sound is used when no custom file is selected.
 
-При загрузке отображается «Идёт загрузка» с меняющимися точками примерно раз в 500 мс. Результат заменяется сообщением о скопированной ссылке или об ошибке.
+Uploads show an animated progress message with dots changing approximately every 500 ms. The result replaces it with a copied-link message or an error.
 
-## 19. Облако и проводник
+## 19. Cloud upload and Explorer integration
 
-| Сервис | Реализация |
+| Service | Implementation |
 | --- | --- |
-| Gofile | Анонимная multipart-загрузка на https://upload.gofile.io/uploadfile, ссылка берётся из ответа |
-| Filebin | Отправка файла в новый уникальный bin, возвращается ссылка на него |
-| Custom | Пользовательские URL API и имя multipart-поля файла, ответ ожидается обычной HTTP(S)-ссылкой |
+| Gofile | Anonymous multipart upload to `https://upload.gofile.io/uploadfile`; the response supplies the link |
+| Filebin | Upload to a new unique bin and return its link |
+| Custom | User-supplied API URL and multipart file field; expects a plain HTTP(S) URL in response |
 
-API-ключи в текущем меню не используются. Catbox, Litterbox, Savedly и другие удалённые варианты недоступны. При чтении старого конфига неподдерживаемый сервис заменяется на Gofile.
+The current menu does not use API keys. Catbox, Litterbox, Savedly and other removed choices are unavailable. An unsupported service in an old configuration is replaced with Gofile.
 
-Таймаут HTTP-запроса составляет пять минут. После успешной загрузки ссылка копируется в буфер обмена. При ошибке HTTP или некорректном ответе выводится диагностическое сообщение.
+HTTP requests have a five-minute timeout. Successful uploads copy the URL to the clipboard. HTTP errors or invalid responses produce a diagnostic message.
 
-Внешние сервисы могут менять правила, ограничивать доступность и срок хранения. Ссылка может быть публичной. Наличие реализации сервиса не гарантирует, что его API доступен из любой сети.
+Third-party services may change their policies, availability and retention periods. Links can be public. An implemented service is not guaranteed to be reachable from every network.
 
-«Облако → Интеграция с проводником» создаёт пункт «Загрузить в Rewindly» в реестре текущего пользователя. Административные права для этой записи не требуются. Пункт запускает текущий EXE с --upload и путём выбранного файла. На Windows 11 он может находиться в классическом меню дополнительных параметров.
+Explorer integration in Cloud settings registers Upload to Rewindly for the current user. This registry entry does not require administrator rights. It launches the current EXE with `--upload` and the selected file path. On Windows 11 it may appear in the classic additional-options context menu.
 
-Для иконки используется LogoRewindly.ico рядом с EXE, если файл присутствует, иначе иконка самого EXE. После перемещения Portable нужно повторно запустить приложение с включённой интеграцией для обновления пути.
+The context-menu icon uses `LogoRewindly.ico` next to the EXE when present, otherwise the embedded EXE icon. After moving a Portable EXE, launch it with integration enabled to refresh the registered path.
 
-Загрузка также доступна из командной строки.
+Command-line usage:
 
 ```powershell
 rewindly.exe --upload "C:\Videos\clip.mp4"
@@ -313,103 +344,116 @@ rewindly.exe --upload "C:\Videos\clip.mp4" --service Gofile
 rewindly.exe --background
 ```
 
-Отдельной команды публикации в текущем меню галереи нет. Для загрузки используются проводник или командная строка.
+The gallery does not currently have a publish action. Use Explorer or the command line for uploads.
 
-## 20. Hardware и диагностика
+## 20. Hardware panel and diagnostics
 
-Панель Hardware обновляется примерно раз в секунду в отдельном потоке и учитывает процесс Rewindly вместе с дочерними процессами, включая окно клиента.
+Hardware metrics refresh approximately once per second in a worker thread. They cover Rewindly and its child processes, including the client window.
 
-| Показатель | Значение |
+| Metric | Meaning |
 | --- | --- |
-| CPU | Процессорное время приложения, нормированное по числу логических процессоров |
-| GPU | Наиболее загруженный доступный GPU engine среди процессов Rewindly |
-| RAM | Суммарный Working Set |
-| VRAM | Доступная оценка выделенной GPU-памяти процессов |
-| Private | Суммарный Private Usage процессов |
-| I/O | Скорости чтения и записи |
-| Processes | Число успешно измеренных процессов и размер обнаруженного дерева процессов |
+| CPU | Application CPU time normalized by logical processor count |
+| GPU | Highest available GPU-engine usage among Rewindly processes |
+| RAM | Combined working set |
+| VRAM | Available estimate of dedicated GPU memory for the processes |
+| Private | Combined private memory usage |
+| I/O | Read and write rates |
+| Processes | Successfully sampled processes and the discovered process-tree size |
 
-GPU и VRAM зависят от системных счётчиков. Если счётчик недоступен, отображается N/A. Показатель GPU не является общей загрузкой всей видеокарты.
+GPU and VRAM depend on system counters. Unavailable measurements show N/A. GPU usage is not the total load of the entire graphics card.
 
-При проблеме с записью, энкодером, звуком или загрузкой проверяйте rewindly.log рядом с EXE. В журнале сохраняются ошибки, переключения энкодера и статистика доставки кадров повтора.
+For recording, encoder, audio or upload issues, inspect `rewindly.log` next to the EXE. It records errors, encoder fallback and replay frame-delivery statistics.
 
-## 21. Настройки первого запуска
+## 21. First-run defaults
 
-| Параметр | Стандартное значение |
+| Setting | Default |
 | --- | --- |
-| Язык | English |
-| Захват | WGC |
-| Высота / FPS / битрейт | 1080p / 30 FPS / 10 Мбит/с |
-| Кодек | H.264 |
-| Ускорение | GPU |
-| Прямой NVENC | Результат проверки доступности при отсутствии сохранённого выбора |
-| Системный звук | Включён, уровень 1.0 |
-| Микрофон | Выключен |
-| Раздельные дорожки | Выключены |
-| Повтор | Включён, 10 секунд |
-| Метод / место буфера | GPU / RAM |
-| Обратный отсчёт | 3 секунды |
-| Уведомления и таймер | Включены |
-| Автозапуск и интеграция с проводником | Выключены |
-| Облако | Gofile |
-| Автоудаление | Выключено |
-| Логотип | Стандартные белые стрелки |
+| Language | English |
+| Capture | WGC |
+| Height / FPS / bitrate | 1080p / 30 FPS / 10 Mbps |
+| Codec | H.264 |
+| Acceleration | GPU |
+| Direct NVENC | Availability probe when no saved choice exists; x64 only |
+| System audio | Enabled, gain 1.0 |
+| Microphone | Disabled |
+| Separate tracks | Disabled |
+| Replay | Enabled, 10 seconds |
+| Buffer method / storage | GPU / RAM |
+| Countdown | 3 seconds |
+| Notifications and timer | Enabled |
+| Windows startup and Explorer integration | Disabled |
+| Cloud | Gofile |
+| Automatic deletion | Disabled |
+| Logo | Standard white rewind arrows |
 
-Существующий конфиг имеет приоритет над этой таблицей. Применение профиля меняет соответствующие параметры.
+Existing configuration takes precedence over these defaults. Applying a profile changes its corresponding settings.
 
-## 22. Структура проекта
+## 22. Project structure
 
-| Путь | Назначение |
+| Path | Purpose |
 | --- | --- |
-| src/main.rs, src/ui.rs | Запуск, события и состояние клиента |
-| src/console.rs, src/console_window.rs, src/terminal_ui.rs | Процесс окна, поведение консоли и отрисовка меню |
-| src/console_bitmap.rs, src/logo_art.rs, src/logo.mask | Растровая отрисовка, изображения и GIF |
-| src/config.rs, src/theme.rs, src/i18n.rs | Постоянные настройки, оформление и переводы |
-| src/recorder.rs, src/session.rs | Обычная запись и её рабочая задача |
-| src/replay.rs, src/replay/ | Буфер и экспорт повтора |
-| src/encoder.rs, src/nvenc.rs | Media Foundation и прямой NVENC |
-| src/audio.rs, src/audio/ | Системный звук, приложения и микрофон |
-| src/overlay.rs, src/notifications.rs | Таймер, баннеры и звуковые сигналы |
-| src/destinations.rs, src/library.rs | Сортировка по играм, галерея и автоудаление |
-| src/cloud.rs | Облачная загрузка и регистрация пункта проводника |
-| src/tray.rs, src/startup.rs, src/singleton.rs | Трей, автозапуск и защита экземпляра |
-| src/metrics.rs, src/cache.rs, src/bundled.rs | Hardware, временные файлы и встроенный FFmpeg |
-| locales/ | Исходники русских и английских переводов, встроенных в EXE |
-| vendor/windows-capture/ | Изменённая библиотека захвата с поддержкой DXGI |
-| vendor/ffmpeg/ | Сжатый FFmpeg и его лицензионные материалы |
-| packaging/ | Исходники MSI, условия использования и скрипт упаковки |
-| Releases/ | Последние готовые Portable и MSI |
-| target/wix/ | Инструменты WiX для повторной сборки MSI |
-| UserDataBackup/ | Резервные копии пользовательских конфигов, журналов и видео |
+| `src/main.rs`, `src/ui.rs` | Startup, client events and state |
+| `src/console.rs`, `src/console_window.rs`, `src/terminal_ui.rs` | Client process, console behavior and menu rendering |
+| `src/console_bitmap.rs`, `src/logo_art.rs`, `src/logo.mask` | Bitmap rendering, images and GIFs |
+| `src/config.rs`, `src/theme.rs`, `src/i18n.rs` | Persistent settings, themes and translations |
+| `src/recorder.rs`, `src/session.rs` | Recording and its worker task |
+| `src/replay.rs`, `src/replay/` | Replay buffers and export |
+| `src/encoder.rs`, `src/nvenc.rs` | Media Foundation and direct NVENC |
+| `src/audio.rs`, `src/audio/` | System, application and microphone audio |
+| `src/overlay.rs`, `src/notifications.rs` | Timer, banners and sound cues |
+| `src/destinations.rs`, `src/library.rs` | Game folders, gallery and automatic deletion |
+| `src/cloud.rs` | Cloud upload and Explorer registration |
+| `src/tray.rs`, `src/startup.rs`, `src/singleton.rs` | Tray, startup and single-instance protection |
+| `src/metrics.rs`, `src/cache.rs`, `src/bundled.rs` | Hardware metrics, temporary files and embedded FFmpeg |
+| `locales/` | English and Russian translations embedded in the EXE |
+| `vendor/windows-capture/` | Modified capture library with DXGI support |
+| `vendor/ffmpeg/` | Compressed FFmpeg executables, licenses and build information |
+| `packaging/` | MSI sources, terms and packaging script |
+| `Releases/` | Ready-to-use Portable and MSI distributions |
+| `target/wix/` | WiX tools for rebuilding MSI packages |
+| `UserDataBackup/` | Local backups of user configurations, logs and videos |
 
-UserDataBackup не используется как рабочий каталог настроек и не поставляется с программой. Его содержимое сохранено, поскольку там есть пользовательские видео.
+`UserDataBackup` is not a live settings directory or part of the distribution. It remains local because it contains user videos.
 
-## 23. Сборка и проверки
+## 23. Building and verification
 
-Для разработки нужны Rust с MSVC, C++ Build Tools, Windows SDK и доступный компилятор ресурсов.
+Development requires Rust with the MSVC toolchain, C++ Build Tools, Windows SDK and a resource compiler. Commands below assume an x64 MSVC host.
 
 ```powershell
 cargo check
 cargo fmt --check
-cargo clippy -- -D warnings
-cargo build --release
-powershell -NoProfile -ExecutionPolicy Bypass -File packaging/build-release.ps1
+cargo clippy --release -- -D warnings
+cargo build --release --locked
+
+rustup target add i686-pc-windows-msvc
+cargo build --release --target i686-pc-windows-msvc --locked
 ```
 
-Обычная Cargo-сборка создаёт target/release/rewindly.exe. Скрипт упаковки использует WiX 3 из target/wix и обновляет обе папки Releases. Установщик не нужно устанавливать для сборки или проверки Portable.
+The x64 output is `target/release/rewindly.exe`. The x86 output is `target/i686-pc-windows-msvc/release/rewindly.exe`. NVENC dependencies are included only in x64. Each architecture embeds the matching FFmpeg executable.
 
-На последней проверке исправлений версии 0.1.14 прошли 78 автоматических тестов. Отдельно в Windows проверены системные диалоги файла и папки, их владелец и положение поверх тестового окна. Также проверены прозрачный фон GIF, пиксельная отрисовка и смена кадров в bitmap.
+Place WiX 3 tools in `target/wix`, then build the distribution files:
 
-Часть аппаратных, сетевых и визуальных тестов помечена ignored и запускается отдельно. Тесты, публикующие файл во внешний облачный сервис, выполняют реальную загрузку.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File packaging/build-release.ps1 -Architecture x64
+powershell -NoProfile -ExecutionPolicy Bypass -File packaging/build-release.ps1 -Architecture x86
+```
 
-Успешная компиляция и тесты не являются замером FPS, задержек или потребления памяти на другом компьютере. Эксклюзивный полный экран, конфигурации с несколькими GPU и все варианты Windows 10 требуют проверки на соответствующем устройстве.
+The packaging script writes standalone EXEs, MSI installers and `SHA256SUMS.txt` to `Releases/1.0.0/`. It validates EXE architecture and matching EXE/MSI versions. The x64 run also updates the canonical Portable and Setup folders. Installing MSI is not required to build or check a Portable EXE.
 
-## 24. Очистка этой версии проекта
+During preparation of the architecture builds, the x86 test run passed 78 tests, skipped 17 ignored tests and filtered out two environment-dependent tests. After embedding the architecture-specific FFmpeg, a targeted x86 test confirmed its PE architecture, execution with an empty PATH and cleanup after use. Both release builds, formatting checks and x64 Clippy passed. Package checks verified architecture, version, file sizes and checksums for all four release assets.
 
-В корне оставлен этот единый Markdown вместо старых руководств, отчётов и статусов, содержавших сведения от предыдущих версий.
+Earlier Windows checks covered native file/folder dialogs, ownership and placement above a test window, transparent GIF backgrounds, bitmap pixels and frame changes.
 
-Удалены отладочные результаты, временная тестовая сборка каталога игр, старые заменённые EXE, промежуточные файлы упаковки и воспроизводимый кэш release-сборки. Сохранены актуальные Portable, MSI, target/release/rewindly.exe, исходники, переводы, ресурсы, необходимые библиотеки и WiX.
+Some hardware, network and visual tests are marked `ignored` and run separately. Cloud tests perform real uploads to external services.
 
-Резервные копии пользовательских записей и настроек сохранены в UserDataBackup. Лицензии и документация сторонних библиотек остаются частью их исходников и дистрибутивов.
+Compilation and automated tests do not establish FPS, latency or memory usage on another computer. The x86 tests ran under 64-bit Windows, not a native 32-bit installation. Exclusive fullscreen, multi-GPU systems and different Windows 10 builds need checks on the target hardware.
 
-После очистки первая сборка Cargo заново скомпилирует зависимости и займёт больше времени.
+## 24. Generated files and cleanup
+
+[README.md](README.md) is the repository overview. This file is the detailed guide. [RELEASE_NOTES.md](RELEASE_NOTES.md) provides English text for the 1.0 release page.
+
+Old reports, superseded executables and obsolete packaging results are not needed to build the current application. Cargo build outputs and intermediate packaging files under `target/` are reproducible. Removing build caches makes the next build slower because dependencies must be compiled again.
+
+Preserve source files, embedded translations, icons, logo resources, vendored libraries and licensing materials. Keep user backups separate from cleanup. `UserDataBackup/` and generated versioned release directories are excluded from Git.
+
+The current release uses individual EXE and MSI assets without ZIP archives. Earlier `Releases/1.0.1/` assets were removed when the version was restored to 1.0.0 before publication.
