@@ -9,6 +9,8 @@
 
 🎯 [Features](#features) · 🚀 [Quick Start](#quick-start) · 📸 [Screenshots](#screenshots) · 🛠️ [Build from Source](#build-from-source) · 📄 [License](#license) · 📚 [Documentation](DOCUMENTATION.md)
 
+![Rewindly main screen with the standard logo and Hardware panel](docs/images/rewindly-default.png)
+
 <a id="features"></a>
 ## ✨ Features
 
@@ -46,17 +48,13 @@ Settings, profiles and imported logos persist in `%APPDATA%\Rewindly\config.json
 <a id="screenshots"></a>
 ## 📸 Screenshots
 
-### TUI interface
+### Custom appearance
 
-<!-- Insert screenshot here -->
+Personalize Rewindly with your own PNG/JPG/GIF logo, background colors, gradients and text colors. Client and notification themes can be configured independently.
 
-### Settings
+![Rewindly with a custom pixel-art logo and personalized theme](docs/images/rewindly-customized.png)
 
-<!-- Insert screenshot here -->
-
-### Custom logo and GIF animation
-
-<!-- Insert screenshot here -->
+Screenshots show the Russian interface. English is also available in settings.
 
 <a id="build-from-source"></a>
 ## 🛠️ Build from Source
