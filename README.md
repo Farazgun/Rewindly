@@ -84,3 +84,11 @@ The bundled FFmpeg builds are licensed under **GNU GPLv3**. Their [license](vend
 For full details, see [DOCUMENTATION.md](DOCUMENTATION.md).
 
 For the 1.0 release description and download guide, see [RELEASE_NOTES.md](RELEASE_NOTES.md).
+
+## Why I built this
+
+I originally made Rewindly for myself. Medal and the NVIDIA App kept freezing or crashing right when I needed them, so I decided to build something of my own. The goal was simple: keep system overhead low and have a recorder I could rely on.
+
+AI helped me along the way too. Calling it a roughly 50/50 effort would be fair.
+
+Eventually, I decided to share the source instead of keeping it to myself. Feel free to fork it, experiment, and build your own versions. That's pretty much the story :D
